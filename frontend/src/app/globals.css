@@ -52,8 +52,7 @@
   }
   /* Texte agrandi : header compact (logo + réglages + menu burger), rien ne déborde */
   html.a11y-text-large .nav-desktop,
-  html.a11y-text-large .nav-auth,
-  html.a11y-text-large .logo-subtitle { display: none !important; }
+  html.a11y-text-large .nav-auth { display: none !important; }
   html.a11y-text-large .nav-burger { display: flex !important; }
   html.a11y-text-large .nav-drawer { display: block !important; }
   html.a11y-text-large .logo-text { white-space: normal; }
