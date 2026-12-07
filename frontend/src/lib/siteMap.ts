@@ -18,6 +18,7 @@ export const SITE_SECTIONS: SiteSection[] = [
       { href: '/', label: 'Accueil' },
       { href: '/histoire', label: 'À propos' },
       { href: '/biographie', label: 'Biographie' },
+      { href: '/ecole-de-la-priere', label: 'École de la prière' },
       { href: '/how-it-works', label: 'Comment ça marche' },
       { href: '/actualites', label: 'Actualités' },
       { href: '/contact', label: 'Contact' },
