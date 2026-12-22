@@ -1,6 +1,12 @@
 parameters:
     # Valeur par défaut si LOCK_DSN n'est pas défini dans l'environnement
+    # (.env.example : LOCK_DSN=${REDIS_URL:-flock}, verrous dans Redis quand il est configuré)
     env(LOCK_DSN): 'flock'
 
 framework:
     lock: '%env(LOCK_DSN)%'
+
+when@test:
+    framework:
+        # Aucun Redis en CI
+        lock: 'flock'

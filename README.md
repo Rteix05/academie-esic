@@ -69,7 +69,7 @@ Plateforme web de l'**Académie E.S.I.C.** (École du Savoir et de l'Intelligenc
 | **Backend** | PHP 8.2+, [Symfony 7.4 LTS](https://symfony.com), API Platform 4, Doctrine ORM 3, LexikJWT, EasyAdmin 5, Symfony Mailer / Twig |
 | **Paiement** | Stripe Checkout (paiements ponctuels, factures automatiques) + webhooks |
 | **Base de données** | MySQL 8 (MariaDB 10.6+ compatible) |
-| **Développement local** | Docker Compose : MySQL, PHP, Node, [MailHog](https://github.com/mailhog/MailHog) (capture des emails) |
+| **Développement local** | Docker Compose : MySQL, PHP, worker Messenger, Redis (file, cache, limiteurs, verrous), Node, [MailHog](https://github.com/mailhog/MailHog) (capture des emails) |
 | **Qualité** | PHPUnit 11, ESLint, TypeScript, GitHub Actions (CI), GitGuardian |
 | **Production** | Vercel (frontend) · Cloudways (API, base, fichiers) |
 
@@ -205,11 +205,13 @@ docker compose exec backend php bin/console doctrine:migrations:migrate   # apr�
 docker compose exec backend php bin/console doctrine:schema:update --force --env=test   # idem, pour la base de test
 docker compose up -d --build backend      # après un « git pull » qui modifie docker/ (nouvelle extension PHP…)
 docker compose exec backend php bin/console cache:clear                   # vider le cache Symfony
+docker compose restart worker             # prendre en compte une modification du backend dans le worker (sinon : au plus 1 h)
 docker compose exec backend php bin/console app:email:preview vous@exemple.fr
                                            # un exemplaire de chaque email → visible sur http://localhost:8025
 ```
 
-- **Emails** : en local, tous les emails sont capturés par MailHog (http://localhost:8025) ; aucun n'est réellement envoyé.
+- **Emails** : en local, tous les emails sont capturés par MailHog (http://localhost:8025) ; aucun n'est réellement envoyé. Ils sont mis en file puis envoyés par le service `worker` (quelques secondes ; `docker compose logs -f worker`). Le worker redémarre seul tant que `composer install` n'a pas été lancé.
+- **Redis** (facultatif) : `REDIS_URL=redis://redis:6379` dans `backend/.env` met la file Messenger, le cache, les limiteurs de débit et les verrous dans le service `redis` (`docker compose exec redis redis-cli --scan`). Avec `REDIS_URL=` (vide) dans `backend/.env.local`, on revient à la file en base, au cache en fichiers et aux verrous `flock`.
 - **Paiements** : avec des clés Stripe de test, utilisez la carte `4242 4242 4242 4242` (date future, n'importe quel CVC). Pour recevoir les webhooks en local : [Stripe CLI](https://docs.stripe.com/stripe-cli) (`stripe listen --forward-to localhost:8000/api/stripe/webhook`) ; reporter dans `STRIPE_WEBHOOK_SECRET` le secret `whsec_…` affiché au démarrage (ou `stripe listen --print-secret`), puis vider le cache Symfony.
 - **Actualités et catalogue** : les pages publiques sont mises en cache 5 minutes ; une actualité ajoutée dans l'admin apparaît sur le site dans ce délai.
 - **Informations légales** (forme juridique, siège, SIREN, médiateur…) : à renseigner dans `frontend/src/lib/legalInfo.ts` ; tant qu'elles manquent, les CGU / CGV affichent des repères « À compléter ».

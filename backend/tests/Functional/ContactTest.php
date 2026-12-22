@@ -24,7 +24,7 @@ final class ContactTest extends ApiTestCase
         $this->jsonRequest('POST', '/api/contact', self::MESSAGE);
         self::assertResponseIsSuccessful();
 
-        self::assertEmailCount(2);
+        self::assertQueuedEmailCount(2);
         [$notification, $acknowledgement] = self::getMailerMessages();
 
         // Notification interne : adressée à l'Académie, réponse directe au visiteur
@@ -72,7 +72,7 @@ final class ContactTest extends ApiTestCase
         $this->jsonRequest('POST', '/api/contact', $override + self::MESSAGE);
         self::assertResponseStatusCodeSame(422);
         self::assertSame($field, $this->responseJson()['errors'][0]['field']);
-        self::assertEmailCount(0);
+        self::assertQueuedEmailCount(0);
         self::assertSame(0, $this->em()->getRepository(ContactMessage::class)->count([]));
     }
 
@@ -90,7 +90,7 @@ final class ContactTest extends ApiTestCase
     {
         $this->jsonRequest('POST', '/api/contact', ['website' => 'https://spam.example'] + self::MESSAGE);
         self::assertResponseIsSuccessful(); // le robot ne doit pas savoir qu'il a été détecté
-        self::assertEmailCount(0);
+        self::assertQueuedEmailCount(0);
         self::assertSame(0, $this->em()->getRepository(ContactMessage::class)->count([]));
     }
 

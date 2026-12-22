@@ -34,7 +34,8 @@ lexik_jwt_authentication:
     remove_token_from_body_when_cookies_used: true
 
     # Déconnexion : le token est révoqué (liste de blocage en cache jusqu'à son expiration),
-    # un cookie copié avant la déconnexion n'ouvre plus la session
+    # un cookie copié avant la déconnexion n'ouvre plus la session.
+    # Pool dédié (cache.yaml) : vider le cache applicatif ne réhabilite pas les tokens révoqués.
     blocklist_token:
         enabled: true
-        cache: cache.app
+        cache: cache.jwt_blocklist

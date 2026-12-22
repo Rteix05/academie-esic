@@ -12,7 +12,7 @@ services:
     ports:
       - "3306:3306"
 
-  backend:
+  backend: &backend
     build:
       context: .
       dockerfile: ./docker/php/Dockerfile
@@ -26,7 +26,35 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      - db
+      db:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  # Traite la file Messenger « async » (e-mails, notifications). Redémarre toutes les heures
+  # (--time-limit) ou au-delà de 256 Mo : le code modifié est pris en compte sans intervention.
+  worker:
+    <<: *backend
+    container_name: esic_worker
+    tty: false
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M"]
+    restart: unless-stopped
+    ports: []
+
+  # File Messenger, cache applicatif, limiteurs de débit et verrous (REDIS_URL=redis://redis:6379)
+  redis:
+    image: redis:7-alpine
+    container_name: esic_redis
+    # appendonly : les messages en attente survivent à un redémarrage du conteneur
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: always
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   frontend:
     build:
@@ -58,3 +86,4 @@ volumes:
   backend_vendor:
   backend_cache:
   backend_logs:
+  redis_data:

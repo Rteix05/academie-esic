@@ -112,13 +112,13 @@ final class InstitutPackTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         // Confirmation de commande (support durable : accès acheté, montant, CGV acceptées)
-        self::assertEmailCount(1);
+        self::assertQueuedEmailCount(1);
         self::assertEmailHtmlBodyContains(self::getMailerMessage(), InstitutPack::EcoleMinistere->label());
 
         // Webhook rejoué : ni doublon ni nouvel email
         $this->postWebhook('checkout.session.completed', $session);
         self::assertResponseIsSuccessful();
-        self::assertEmailCount(0);
+        self::assertQueuedEmailCount(0);
 
         $payments = $this->em()->getRepository(Payment::class)->findBy(['user' => $user->getId()]);
         self::assertCount(1, $payments);
