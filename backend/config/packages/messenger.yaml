@@ -1,3 +1,8 @@
+parameters:
+    # Valeur par défaut si MESSENGER_TRANSPORT_DSN n'est pas défini dans l'environnement
+    # (.env.example : ${REDIS_URL:-doctrine://default?auto_setup=0}, flux Redis « messages » par défaut)
+    env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
+
 framework:
     messenger:
         failure_transport: failed
@@ -9,6 +14,8 @@ framework:
                 retry_strategy:
                     max_retries: 3
                     multiplier: 2
+            # Les messages en échec restent en base, même avec Redis : consultables et rejouables
+            # (messenger:failed:show / messenger:failed:retry)
             failed: 'doctrine://default?queue_name=failed'
             # sync: 'sync://'
 
@@ -18,10 +25,20 @@ framework:
             messenger.bus.default: []
 
         routing:
-            # Les emails sont envoyés directement (sync) pour éviter d'avoir besoin d'un worker
-            # Symfony\Component\Mailer\Messenger\SendEmailMessage: async
+            # E-mails envoyés par le worker (messenger:consume async) : la requête n'attend plus le SMTP,
+            # et un échec d'envoi est réessayé (3 fois) puis conservé dans le transport « failed ».
+            # Réinitialisation du mot de passe comprise : un envoi synchrone, fait seulement quand le
+            # compte existe, rendrait la réponse plus lente et permettrait de deviner les adresses inscrites.
+            Symfony\Component\Mailer\Messenger\SendEmailMessage: async
             Symfony\Component\Notifier\Message\ChatMessage: async
             Symfony\Component\Notifier\Message\SmsMessage: async
 
             # Route your messages to the transports
             # 'App\Message\YourMessage': async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # Aucun Redis en CI : les messages restent en mémoire, inspectables par les tests
+                async: 'in-memory://'

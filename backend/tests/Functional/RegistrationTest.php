@@ -5,6 +5,9 @@ namespace App\Tests\Functional;
 use App\Entity\User;
 use App\Tests\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Mailer\Messenger\SendEmailMessage;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Mime\Email;
 
 final class RegistrationTest extends ApiTestCase
 {
@@ -19,8 +22,9 @@ final class RegistrationTest extends ApiTestCase
         self::assertSame(['ROLE_USER'], $user->getRoles());
         self::assertNotSame($password, $user->getPassword(), 'Le mot de passe doit être haché');
 
-        // Email de bienvenue au nouvel inscrit
-        self::assertEmailCount(1);
+        // Email de bienvenue au nouvel inscrit : mis en file pour le worker, pas envoyé pendant la requête
+        self::assertEmailCount(0);
+        self::assertQueuedEmailCount(1);
         $email = self::getMailerMessage();
         self::assertEmailAddressContains($email, 'To', 'nouvel.eleve@test.fr');
         self::assertEmailHeaderSame($email, 'Subject', 'Bienvenue à l\'Académie E.S.I.C.');
@@ -28,11 +32,28 @@ final class RegistrationTest extends ApiTestCase
         self::assertEmailHtmlBodyContains($email, 'nouvel.eleve@test.fr');
     }
 
+    public function testWelcomeEmailIsQueuedOnAsyncTransport(): void
+    {
+        $this->client->disableReboot();
+        $this->jsonRequest('POST', '/api/register', ['email' => 'file.attente@test.fr', 'password' => self::validPassword()]);
+        self::assertResponseStatusCodeSame(201);
+
+        /** @var InMemoryTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.async');
+        $sent = $transport->getSent();
+        self::assertCount(1, $sent);
+        $message = $sent[0]->getMessage();
+        self::assertInstanceOf(SendEmailMessage::class, $message);
+        $email = $message->getMessage();
+        self::assertInstanceOf(Email::class, $email);
+        self::assertSame('file.attente@test.fr', $email->getTo()[0]->getAddress());
+    }
+
     public function testNoWelcomeEmailWhenRegistrationFails(): void
     {
         $this->jsonRequest('POST', '/api/register', ['email' => 'pas-un-email', 'password' => self::validPassword()]);
         self::assertResponseStatusCodeSame(422);
-        self::assertEmailCount(0);
+        self::assertQueuedEmailCount(0);
     }
 
     /**

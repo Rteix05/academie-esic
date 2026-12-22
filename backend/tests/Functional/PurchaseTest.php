@@ -42,7 +42,7 @@ final class PurchaseTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         // Confirmation d'inscription par email
-        self::assertEmailCount(1);
+        self::assertQueuedEmailCount(1);
         $email = self::getMailerMessage();
         self::assertEmailAddressContains($email, 'To', 'eleve@test.fr');
         self::assertEmailHeaderSame($email, 'Subject', 'Inscription confirmée — ' . $formation->getTitle());
@@ -136,7 +136,7 @@ final class PurchaseTest extends ApiTestCase
         self::assertEquals(new \DateTimeImmutable($consentedAt), $payment->getImmediateAccessConsentAt());
 
         // Confirmation sur support durable : récapitulatif, CGV acceptées et mention de renonciation
-        self::assertEmailCount(1);
+        self::assertQueuedEmailCount(1);
         $email = self::getMailerMessage();
         self::assertEmailHeaderSame($email, 'Subject', 'Confirmation de votre commande – Académie E.S.I.C.');
         self::assertEmailHtmlBodyContains($email, '29,00 EUR');
