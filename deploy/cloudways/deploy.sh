@@ -75,7 +75,7 @@ echo "→ Cache"
 php bin/console cache:clear --no-warmup
 php bin/console cache:warmup
 
-echo "→ Worker Messenger (Supervisor le relance avec le nouveau code)"
+echo "→ Worker Messenger (la tâche cron le relance avec le nouveau code)"
 php bin/console messenger:stop-workers
 # Messages en attente d'envoi : un nombre qui grossit d'un déploiement à l'autre signale un worker arrêté
 php bin/console messenger:stats async || echo "  (file injoignable : vérifier MESSENGER_TRANSPORT_DSN et REDIS_URL)" >&2
