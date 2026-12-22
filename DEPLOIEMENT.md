@@ -35,7 +35,22 @@ Les deux domaines partagent le même site (`esich.fr`) : le cookie de session ht
    ```
    Le mot de passe (12 caractères minimum, dont une lettre et un chiffre) est demandé deux fois, sans s'afficher. Sur un compte existant, la commande lui donne le rôle administrateur et remplace son mot de passe.
 
-Pas de worker Messenger ni de tâche cron à prévoir : les emails partent de façon synchrone.
+8. **Worker Messenger (obligatoire)** : les e-mails sont mis en file (`MESSENGER_TRANSPORT_DSN`) et envoyés par un processus à part. Sans worker, aucun e-mail ne part.
+   - Installer Supervisord : Server Management → Settings & Packages → Packages → **Supervisord**.
+   - Application → Cron Job Management → onglet **Supervisor Jobs** → Add New Job :
+     ```bash
+     php /home/master/applications/<app>/public_html/backend/bin/console messenger:consume async --time-limit=3600 --memory-limit=256M
+     ```
+     (1 processus, redémarrage automatique). Le worker s'arrête de lui-même toutes les heures ou au-delà de 256 Mo, et Supervisor le relance.
+   - Le script de déploiement envoie `messenger:stop-workers` : le worker repart avec le nouveau code. Il affiche aussi le nombre de messages en attente ; un nombre qui grossit d'un déploiement à l'autre signale un worker arrêté.
+   - Messages en échec après 3 tentatives (SMTP refusé…) : `php bin/console messenger:failed:show`, puis `messenger:failed:retry`.
+   - **Sans Supervisor** : tâche cron chaque minute, `php …/backend/bin/console messenger:consume async --time-limit=55`. En tout dernier recours, `MESSENGER_TRANSPORT_DSN=sync://` dans `backend/.env.local` fait repartir les e-mails pendant la requête, comme avant (plus lent, et sans nouvelle tentative en cas d'échec).
+9. **Redis (facultatif)** : file Messenger, cache applicatif, limiteurs de débit et verrous en mémoire plutôt qu'en base et en fichiers.
+   - Server Management → Settings & Packages → Packages → **Redis** → Install. Vérifier en SSH : `redis-cli ping` (réponse `PONG`) et `php -m | grep redis` (extension PHP).
+   - Dans `backend/.env.local` : `REDIS_URL=redis://127.0.0.1:6379` (sans index de base `/1` : Messenger le lirait comme nom du flux), puis `bash deploy/cloudways/deploy.sh` (la configuration est recompilée et le worker relancé).
+   - Les messages encore en base au moment de la bascule restent dans `messenger_messages` : les vider avant avec `php bin/console messenger:consume async --limit=1000 --time-limit=120` tant que `REDIS_URL` est vide.
+   - Serveur configuré avant l'arrivée de Redis : ajouter `REDIS_URL=` dans `backend/.env.local`, sinon la valeur Docker de `.env` (`redis://redis:6379`) s'applique et le script de déploiement s'arrête.
+   - **Repli** : `REDIS_URL=` (vide) puis `bash deploy/cloudways/deploy.sh`. On retrouve la file en base, le cache en fichiers et les verrous `flock` ; seuls les compteurs des limiteurs et la liste des tokens révoqués repartent de zéro. Les messages en échec restent toujours en base (transport `failed`).
 
 ## 2. Vercel (frontend)
 

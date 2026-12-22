@@ -41,6 +41,23 @@ foreach ($public as $key) {
 if ($errors) { fwrite(STDERR, implode(PHP_EOL, $errors) . PHP_EOL . "Complétez backend/.env.local puis relancez." . PHP_EOL); exit(1); }
 '
 
+echo "→ Vérification de Redis (si REDIS_URL est renseignée)"
+# .env (copie de .env.example) vise le Redis de Docker : sans « REDIS_URL= » dans .env.local, on s'arrête ici
+php -r '
+$env = require ".env.local.php";
+$url = trim((string) ($env["REDIS_URL"] ?? ""));
+if ($url === "") { echo "  REDIS_URL vide : file en base, cache en fichiers, verrous flock", PHP_EOL; exit(0); }
+$fail = static function (string $why): void { fwrite(STDERR, "REDIS_URL : $why" . PHP_EOL . "Activez Redis (DEPLOIEMENT.md) ou mettez « REDIS_URL= » dans backend/.env.local." . PHP_EOL); exit(1); };
+if (!extension_loaded("redis")) $fail("extension PHP redis absente");
+$parts = parse_url($url);
+$socket = @fsockopen($parts["host"] ?? "", (int) ($parts["port"] ?? 6379), $code, $message, 2);
+if (!$socket) $fail("serveur injoignable ($message)");
+fwrite($socket, "PING\r\n");
+$reply = (string) fgets($socket);
+if (!str_starts_with($reply, "+PONG") && !str_starts_with($reply, "-NOAUTH")) $fail("réponse inattendue : " . trim($reply));
+echo "  Redis joignable", PHP_EOL;
+'
+
 echo "→ Dossiers de fichiers téléversés"
 mkdir -p public/uploads/images private/uploads/pdfs private/uploads/videos var/log
 
@@ -57,5 +74,10 @@ php bin/console asset-map:compile --no-interaction
 echo "→ Cache"
 php bin/console cache:clear --no-warmup
 php bin/console cache:warmup
+
+echo "→ Worker Messenger (Supervisor le relance avec le nouveau code)"
+php bin/console messenger:stop-workers
+# Messages en attente d'envoi : un nombre qui grossit d'un déploiement à l'autre signale un worker arrêté
+php bin/console messenger:stats async || echo "  (file injoignable : vérifier MESSENGER_TRANSPORT_DSN et REDIS_URL)" >&2
 
 echo "✓ Déploiement terminé"
