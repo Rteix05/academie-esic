@@ -1,4 +1,5 @@
 # Limitation de débit des endpoints publics sensibles (anti brute-force / spam)
+# Compteurs dans le pool cache.rate_limiter (Redis si REDIS_URL est renseignée, sinon fichiers)
 framework:
     rate_limiter:
         # Inscription : 5 comptes par heure et par IP
@@ -6,28 +7,34 @@ framework:
             policy: 'sliding_window'
             limit: 5
             interval: '1 hour'
+            cache_pool: cache.rate_limiter
         # Formulaire de contact : 5 messages par heure et par IP
         contact:
             policy: 'sliding_window'
             limit: 5
             interval: '1 hour'
+            cache_pool: cache.rate_limiter
         # Mot de passe oublié : 3 demandes par 15 min et par IP + email
         forgot_password:
             policy: 'sliding_window'
             limit: 3
             interval: '15 minutes'
+            cache_pool: cache.rate_limiter
         # Réinitialisation : 10 tentatives par 15 min et par IP
         reset_password:
             policy: 'sliding_window'
             limit: 10
             interval: '15 minutes'
+            cache_pool: cache.rate_limiter
         # Endpoints qui appellent Stripe (paiement, confirmation, facture) : 20 par minute et par IP
         stripe_calls:
             policy: 'sliding_window'
             limit: 20
             interval: '1 minute'
+            cache_pool: cache.rate_limiter
         # Mesure d'audience : 60 pages vues par minute et par IP (au-delà, ignorées sans erreur)
         page_view:
             policy: 'sliding_window'
             limit: 60
             interval: '1 minute'
+            cache_pool: cache.rate_limiter
