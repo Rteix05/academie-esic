@@ -11,6 +11,10 @@ RUN apt-get update && apt-get install -y \
     libwebp-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo pdo_mysql zip intl gd exif \
+    # Extension redis : transport Messenger, cache, limiteurs de débit et verrous (cf. REDIS_URL)
+    && pecl install redis-6.2.0 \
+    && docker-php-ext-enable redis \
+    && rm -rf /tmp/pear \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Installation de Composer
